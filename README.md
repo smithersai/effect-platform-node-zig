@@ -14,7 +14,7 @@ There is no dependency on Node when running a Zig application.
 
 Start in an empty directory on Linux x86-64 with Git and Zig 0.17.1.
 The initial build needs a writable cache and network access to GitHub
-for three public Zig dependencies. It may take several minutes.
+for four public Zig dependencies. It may take several minutes.
 
 ```sh
 git clone --depth 1 --branch main https://github.com/smithersai/effect-platform-node-zig.git
@@ -120,6 +120,12 @@ Run `zig build run` in `inspect_workspace`. Expect
   same `FileSystem` key as the shared library. Free each successful read
   with the supplied allocator. See [the service contracts](https://github.com/smithersai/effect-platform-node-shared-zig#service-contracts)
   for bounds, errors and timestamp precision.
+- `FileUrl.plan()` converts local URLs and absolute paths in the scoped
+  dialect. A `.resolve` request locates a simple relative module reference.
+  The [worked example](https://github.com/smithersai/effect-platform-node-shared-zig#convert-a-local-file-url)
+  uses the same request and failure types. Use `services.provide(request.plan())`
+  to supply the dialect from this scope. Free each successful result with
+  the request allocator. A decoded NUL is valid text and fails a file read.
 - `NodeRuntime.runMain` runs a borrowed command once and returns a byte.
   The caller supplies the reporter and can replace the status in teardown.
   Keep error payloads alive until teardown completes. This runner does
@@ -128,7 +134,7 @@ Run `zig build run` in `inspect_workspace`. Expect
 Use trusted, stable directories. Absolute names, parent segments and
 links can escape the selected directory. Checking presence provides no
 guarantee about later access. Avoid concurrent replacement and device
-files. The package omits writes, watchers, URL conversion, a general
+files. The package omits writes, watchers, arbitrary URL parsing, a general
 Layer runtime, terminal I/O, standard streams and child processes.
 Keep the original Node implementation for callers that require those
 services or a complete `NodeServices.layer`.
@@ -148,7 +154,10 @@ zig build parity
 Expect `Matched and rechecked 56 workspace cases`. The
 [reference test](tests/parity.mjs) uses the original Node service layer.
 It compares joins, existence, metadata and file bytes or error categories
-against the Zig program. It rereads the same inputs after the comparison.
+against the Zig program. For every path, it also compares the serialized
+file URL, decoded path and a sibling README reference inside a workspace
+whose name contains a space, hash and percent sign. It rereads the same
+inputs after the comparison.
 The last cases exercise the [replay workspace check](https://github.com/smithersai/t3code/blob/68a900d014bcfb396f1e3be52084a524387f4524/apps/server/src/orchestration-v2/testkit/ProviderReplayFixtures.ts#L155-L165)
 with both filenames present, absent and removed again. No provider or
 replay engine runs in this test.

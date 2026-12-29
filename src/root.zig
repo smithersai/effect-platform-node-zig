@@ -3,6 +3,9 @@
 const shared = @import("platform_shared");
 pub const effect = shared.effect;
 pub const node_path = shared.node_path;
+pub const node_url = shared.node_url;
+pub const FileUrl = shared.FileUrl;
+pub const UrlFailure = shared.UrlFailure;
 pub const NodeRuntime = shared.NodeRuntime;
 pub const NodePath = shared.NodePath;
 pub const NodeFileSystem = shared.NodeFileSystem;

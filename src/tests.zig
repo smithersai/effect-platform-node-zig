@@ -13,6 +13,9 @@ test "the facade and shared package use the very same service keys and exit type
     try t.expect(platform.NodeRuntime == shared.NodeRuntime);
     try t.expect(platform.NodeFileSystem == shared.NodeFileSystem);
     try t.expect(platform.NodePath == shared.NodePath);
+    try t.expect(platform.node_url == shared.node_url);
+    try t.expect(platform.FileUrl == shared.FileUrl);
+    try t.expect(platform.UrlFailure == shared.UrlFailure);
     try t.expect(platform.Read == shared.Read);
     try t.expect(platform.Failure == shared.Failure);
     try t.expect(platform.Path == shared.Path);

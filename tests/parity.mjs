@@ -33,7 +33,10 @@ function reference(inputs) {
         modified_at_ms: Option.getOrNull(info.mtime)?.getTime() ?? null
       }))
       const content = yield* inspect(fs.readFile(file), bytes => Buffer.from(bytes).toString('base64'))
-      rows.push([file, present, metadata, content])
+      const href = yield* path.toFileUrl(file)
+      const decoded = yield* path.fromFileUrl(href)
+      const sibling = yield* path.fromFileUrl(new URL('./README.md', href))
+      rows.push([file, present, metadata, content, href.href, decoded, sibling])
     }
     return rows
   })
@@ -54,7 +57,7 @@ async function compare(inputs) {
   return actual
 }
 
-const root = await mkdtemp(join(tmpdir(), 'workspace-'))
+const root = await mkdtemp(join(tmpdir(), 'workspace #%-'))
 try {
   await mkdir(join(root, 'nested'))
   await symlink('missing', join(root, 'broken'))

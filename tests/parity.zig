@@ -50,6 +50,17 @@ pub fn main(init: std.process.Init) !void {
             .failure => |err| try failure(w, err),
             else => return error.NoResult,
         }
+        const encode = platform.FileUrl{ .allocator = arena, .input = .{ .toFileUrl = name } };
+        const href = bundle.provide(encode.plan()).run().success;
+        const decode = platform.FileUrl{ .allocator = arena, .input = .{ .fromFileUrl = href } };
+        const relative = platform.FileUrl{ .allocator = arena, .input = .{ .resolve = .{
+            .base = href,
+            .reference = "./README.md",
+        } } };
+        for ([_]Text{ href, bundle.provide(decode.plan()).run().success, bundle.provide(relative.plan()).run().success }) |value| {
+            try w.writeByte(',');
+            try std.json.Stringify.value(value, .{}, w);
+        }
         try w.writeByte(']');
     }
     try w.writeByte(']');
