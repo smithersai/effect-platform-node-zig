@@ -1,0 +1,99 @@
+const std = @import("std");
+const t = std.testing;
+const platform = @import("root.zig");
+const shared = @import("platform_shared");
+const fx = platform.effect;
+const services = platform.NodeServices.filesAndPaths;
+
+fn provider(dir: std.Io.Dir) platform.NodeFileSystem {
+    return .{ .io = t.io, .dir = dir };
+}
+
+test "the facade and shared package use the very same service keys and exit types" {
+    try t.expect(platform.NodeRuntime == shared.NodeRuntime);
+    try t.expect(platform.NodeFileSystem == shared.NodeFileSystem);
+    try t.expect(platform.NodePath == shared.NodePath);
+    try t.expect(platform.Read == shared.Read);
+    try t.expect(platform.Failure == shared.Failure);
+    try t.expect(platform.Path == shared.Path);
+    try t.expect(platform.FileSystem == shared.FileSystem);
+    try t.expect(platform.effect == shared.effect);
+    const fs = provider(.cwd());
+    const plan = shared.effect.all(void, .{
+        .paths = shared.effect.service(shared.Path, void),
+        .files = shared.effect.service(shared.FileSystem, void),
+    });
+    const bound = services(&fs).provide(plan);
+    const result = bound.run().success;
+    try t.expectEqual(shared.NodePath.layer, result.paths);
+    try t.expectEqual(&fs, result.files);
+    const other = fx.service(platform.FileSystem, void).provideService(shared.FileSystem, &fs);
+    try t.expectEqual(&fs, other.run().success);
+}
+
+test "a provided plan borrows its directory and rechecks the file on each run" {
+    var tmp = t.tmpDir(.{});
+    defer tmp.cleanup();
+    const fs = provider(tmp.dir);
+    const entry = platform.Metadata{ .path = "case.json" };
+    const exists = entry.exists();
+    const check = services(&fs).provide(exists);
+    try t.expect(exists.run() == .defect);
+    try t.expect(!check.run().success);
+    try tmp.dir.writeFile(t.io, .{ .sub_path = entry.path, .data = "first" });
+    try t.expect(check.run().success);
+    const request = platform.Read{ .path = entry.path, .allocator = t.allocator, .max_bytes = 5 };
+    const read = services(&fs).provide(request.readFile());
+    const first = read.run().success;
+    defer t.allocator.free(first);
+    try tmp.dir.writeFile(t.io, .{ .sub_path = entry.path, .data = "second" });
+    try t.expectEqual(.too_large, read.run().failure.reason);
+    try t.expectEqualStrings("first", first);
+    try t.expect(exists.run() == .defect);
+}
+
+test "inner file and path bindings win without affecting siblings" {
+    var a = t.tmpDir(.{});
+    defer a.cleanup();
+    var b = t.tmpDir(.{});
+    defer b.cleanup();
+    const outer = provider(a.dir);
+    const inner = provider(b.dir);
+    try a.dir.writeFile(t.io, .{ .sub_path = "case.json", .data = "{}" });
+    const entry = platform.Metadata{ .path = "case.json" };
+    const inside = platform.NodeServices.FilesAndPaths{ .files = &inner, .paths = platform.NodePath.layerWin32 };
+    const outside = platform.NodeServices.FilesAndPaths{ .files = &outer, .paths = platform.NodePath.layerPosix };
+    const path = fx.service(platform.Path, platform.Failure);
+    const plan = outside.provide(fx.all(platform.Failure, .{
+        .first = entry.exists(),
+        .inner = inside.provide(entry.exists()),
+        .inner_path = inside.provide(path),
+        .outer_path = path,
+        .last = entry.exists(),
+    }));
+    const values = plan.run().success;
+    try t.expect(values.first and values.last and !values.inner);
+    try t.expectEqualStrings("case.json", values.inner_path.basename("dir\\case.json"));
+    try t.expectEqualStrings("dir\\case.json", values.outer_path.basename("dir\\case.json"));
+    try t.expect(path.run() == .defect);
+}
+
+test "unrelated services remain absent, including after failure and interruption" {
+    const Missing = struct {
+        pub const Service = *const u32;
+    };
+    const fs = provider(.cwd());
+    const bundle = services(&fs);
+    const required = bundle.provide(fx.service(Missing, void));
+    const optional = bundle.provide(fx.serviceOption(Missing, void));
+    try t.expect(required.run() == .defect);
+    try t.expectEqual(null, optional.run().success);
+    const Plan = fx.Effect(void, error{Unavailable});
+    const failed = bundle.provide(Plan.fail(error.Unavailable));
+    try t.expectEqual(error.Unavailable, failed.run().failure);
+    const interrupted = bundle.provide(Plan.interrupt(7));
+    try t.expectEqual(7, interrupted.run().interrupted.?);
+    const lookup = fx.serviceOption(platform.FileSystem, void);
+    try t.expectEqual(null, lookup.run().success);
+    try t.expectEqual(&fs, bundle.provide(lookup).run().success.?);
+}
