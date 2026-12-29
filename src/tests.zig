@@ -100,3 +100,19 @@ test "unrelated services remain absent, including after failure and interruption
     try t.expectEqual(null, lookup.run().success);
     try t.expectEqual(&fs, bundle.provide(lookup).run().success.?);
 }
+
+test "scope and filesystem identities survive the public service wrapper" {
+    var tmp = t.tmpDir(.{});
+    defer tmp.cleanup();
+    const fs = provider(tmp.dir);
+    const file = shared.Metadata{ .path = "data" };
+    const scoped = fx.scoped(1, file.exists());
+    try t.expect(scoped.run() == .defect);
+    const from_public = services(&fs).provide(scoped);
+    const direct = scoped.provideService(platform.FileSystem, &fs);
+    try t.expect(!from_public.run().success);
+    try t.expect(!direct.run().success);
+    try tmp.dir.writeFile(t.io, .{ .sub_path = "data", .data = "ok" });
+    try t.expect(from_public.run().success);
+    try t.expect(direct.run().success);
+}

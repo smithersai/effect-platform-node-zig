@@ -106,6 +106,47 @@ Run `zig build run` in `inspect_workspace`. Expect
 `src/missing.zig` in this fresh project and expect
 `missing.zig present = false`. Restore the original example.
 
+## Share the Effect runtime
+
+A caller that imports only this package gets its services and Effect
+types from `platform`. Add this file-level check to the consumer above.
+
+```zig
+comptime {
+    if (!@hasDecl(platform.effect, "scoped")) @compileError("Update the service pin");
+}
+```
+
+If a second library also imports the shared Node service directly,
+use one instance of that dependency. In your consumer, copy the
+complete `.platform_shared` entry, including its hash, from this
+package's [manifest](build.zig.zon) into `.dependencies`.
+After the existing import in `build.zig`, add the following.
+
+```zig
+const shared = b.dependency("platform_shared", .{ .target = target, .optimize = optimize });
+exe.root_module.addImport("shared", shared.module("platform"));
+```
+
+Add a second check at file scope in `src/main.zig`.
+
+```zig
+comptime {
+    const shared = @import("shared");
+    if (platform.effect != shared.effect or platform.FileSystem != shared.FileSystem)
+        @compileError("Different service modules");
+}
+```
+
+Run `zig build run` again and expect `main.zig present = true`. If the
+second check fails, compare both pins, compilation targets and
+optimization modes. A separate path checkout can introduce another
+copy even if its files are identical. Shared Node services now use
+[effect-zig 4630856](https://github.com/smithersai/effect-zig/commit/4630856e0dfc0ff25b2031f256d5fd6bbe782086),
+the same revision as
+[effect-schema-zig 198afb9](https://github.com/smithersai/effect-schema-zig/commit/198afb99cd20030b868c3f2c0bff90f1400a12d5).
+
+
 ## What the scope provides
 
 - `NodeServices.filesAndPaths(&fs)` borrows a filesystem and uses the host
@@ -164,10 +205,12 @@ replay engine runs in this test.
 
 ## Upgrades and cleanup
 
-This is the first candidate. There is no prior supported release or
-stored state to migrate. Pin reviewed revisions, rerun the examples
-and compare real calls before adoption. Revert the dependency pin to
-roll back. To clean up, remove the disposable `inspect_workspace` project
+When upgrading from [44f2477](https://github.com/smithersai/effect-platform-node-zig/commit/44f24777baa5a00a05ecb442bfffaecba4066442),
+save the source and both results of the sibling consumer. Switch the
+library revision, run the unchanged consumer and compare both results
+before adding the shared service checks. There is no stored state to
+migrate. Restore the old consumer, library and dependency entries together
+to roll back and repeat both checks for file presence. To clean up, remove the disposable `inspect_workspace` project
 and the clone, or delete `.zig-cache`, `zig-out` and `tests/node_modules`
 inside the clone.
 
