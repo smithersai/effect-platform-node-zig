@@ -1,12 +1,12 @@
 .{
     .name = .effect_platform_node,
-    .version = "0.1.0",
+    .version = "0.2.0",
     .minimum_zig_version = "0.17.1",
     .fingerprint = 0x70c2d5cdc78de2f1,
     .dependencies = .{
         .platform_shared = .{
-            .url = "https://github.com/smithersai/effect-platform-node-shared-zig/archive/a4270481fa87e37054071c5af32bb1f09fb291a2.tar.gz",
-            .hash = "effect_platform_node_shared-0.1.0-hJywpOEMAQCwXFAdsbpY739N16ovLvE2IGS1EdfShEjT",
+            .url = "https://github.com/smithersai/effect-platform-node-shared-zig/archive/f6e8a9c724c32e70b6654a293ac832e4f779a580.tar.gz",
+            .hash = "effect_platform_node_shared-0.2.0-hJywpP8wAQDfB99-ArQKHbsGdutS7Q51JyLbc4OnJFv2",
         },
     },
     .paths = .{ "build.zig", "build.zig.zon", "src", "examples", "tests", "README.md", "CHANGELOG.md", "LICENSE" },

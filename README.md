@@ -146,6 +146,23 @@ copy even if its files are identical. Shared Node services now use
 the same revision as
 [effect-schema-zig 198afb9](https://github.com/smithersai/effect-schema-zig/commit/198afb99cd20030b868c3f2c0bff90f1400a12d5).
 
+## Compare dates across runtimes
+
+The default is Node with bigint stats. To match Bun 1.4.5’s numeric
+modification dates on Linux x86-64, set
+`.stat_runtime = .bun` and `.stat_mode = .number` on the borrowed
+`NodeFileSystem`. A timestamp of 1.0006 seconds gives 1,000 milliseconds
+in this mode and 1,001 with numeric Node stats. File reads are unchanged.
+With the default bigint mode, both runtimes divide integer nanoseconds
+and discard any fractional milliseconds. See the [comparison with real
+Bun file dates](https://github.com/smithersai/effect-platform-node-shared-zig/blob/f6e8a9c724c32e70b6654a293ac832e4f779a580/README.md#check-bun-file-dates).
+
+The [shared implementation](https://github.com/smithersai/effect-platform-node-shared-zig#file-dates-in-bun)
+exports the same `StatRuntime` and `StatMode` types. Call
+`platform.modifiedAtMsFor(time, .number, .bun)` for an existing timestamp.
+Keep the producer runtime and stat mode with stored metadata. Rebuild
+snapshots when changing either setting. Compare contents before treating
+two artifacts as identical.
 
 ## What the scope provides
 
@@ -205,12 +222,19 @@ replay engine runs in this test.
 
 ## Upgrades and cleanup
 
-When upgrading from [44f2477](https://github.com/smithersai/effect-platform-node-zig/commit/44f24777baa5a00a05ecb442bfffaecba4066442),
-save the source and both results of the sibling consumer. Switch the
-library revision, run the unchanged consumer and compare both results
-before adding the shared service checks. There is no stored state to
-migrate. Restore the old consumer, library and dependency entries together
-to roll back and repeat both checks for file presence. To clean up, remove the disposable `inspect_workspace` project
+When upgrading from [3bedf60](https://github.com/smithersai/effect-platform-node-zig/commit/3bedf6053ef59f0fe122cb85bf6b7e4da2d1e457),
+save the source, manifest and both results of the sibling consumer.
+Switch the library revision. If the consumer also imports the shared
+service, replace its entire `.platform_shared` entry with the one from
+the new [manifest](build.zig.zon) in the same step. An old URL and hash
+can load two modules with different service types.
+
+Keep the consumer source unchanged and compare both file presence
+results. Restore the old consumer, library and dependency entries
+together to roll back, then repeat both checks. Rebuild stored dates
+if you also changed the runtime or stat mode.
+
+To clean up, remove the disposable `inspect_workspace` project
 and the clone, or delete `.zig-cache`, `zig-out` and `tests/node_modules`
 inside the clone.
 

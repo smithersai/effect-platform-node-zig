@@ -15,6 +15,9 @@ pub const Read = shared.Read;
 pub const Metadata = shared.Metadata;
 pub const Info = shared.Info;
 pub const StatMode = shared.StatMode;
+pub const StatRuntime = shared.StatRuntime;
+pub const modifiedAtMs = shared.modifiedAtMs;
+pub const modifiedAtMsFor = shared.modifiedAtMsFor;
 pub const Failure = shared.Failure;
 
 /// Only file reads and lexical paths. There is no process, terminal

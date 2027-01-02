@@ -1,6 +1,11 @@
 # Changelog
 
-## Unreleased
+## 0.2.0
+
+- Expose the shared file service’s Bun date option and conversion helpers.
+  Test the same request with two providers. Node remains the default.
+
+## 0.1.0
 
 - Align the shared Node service with the Effect runtime used by schema decoding. Test the same files through direct and scoped imports.
 

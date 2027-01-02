@@ -12,6 +12,8 @@ fn provider(dir: std.Io.Dir) platform.NodeFileSystem {
 test "the facade and shared package use the very same service keys and exit types" {
     try t.expect(platform.NodeRuntime == shared.NodeRuntime);
     try t.expect(platform.NodeFileSystem == shared.NodeFileSystem);
+    try t.expect(platform.StatRuntime == shared.StatRuntime);
+    try t.expect(platform.StatMode == shared.StatMode);
     try t.expect(platform.NodePath == shared.NodePath);
     try t.expect(platform.node_url == shared.node_url);
     try t.expect(platform.FileUrl == shared.FileUrl);
@@ -115,4 +117,43 @@ test "scope and filesystem identities survive the public service wrapper" {
     try tmp.dir.writeFile(t.io, .{ .sub_path = "data", .data = "ok" });
     try t.expect(from_public.run().success);
     try t.expect(direct.run().success);
+}
+
+test "a metadata request follows the provider's runtime without changing Node defaults" {
+    const Host = struct {
+        fn stat(ctx: ?*anyopaque, dir: std.Io.Dir, name: []const u8, options: std.Io.Dir.StatFileOptions) std.Io.Dir.StatFileError!std.Io.File.Stat {
+            var entry = try t.io.vtable.dirStatFile(ctx, dir, name, options);
+            entry.mtime = .{ .nanoseconds = 1_000_600_000 };
+            return entry;
+        }
+    };
+
+    var table = t.io.vtable.*;
+    table.dirStatFile = Host.stat;
+    var tmp = t.tmpDir(.{});
+    defer tmp.cleanup();
+    const defaults = platform.NodeFileSystem{
+        .io = .{ .userdata = t.io.userdata, .vtable = &table },
+        .dir = tmp.dir,
+    };
+    try t.expectEqual(platform.StatRuntime.node, defaults.stat_runtime);
+    try t.expectEqual(platform.StatMode.bigint, defaults.stat_mode);
+    var node = defaults;
+    node.stat_mode = .number;
+    var bun = node;
+    bun.stat_runtime = .bun;
+    const query = shared.Metadata{ .path = "." };
+    const plan = query.stat();
+    try t.expectEqual(@as(?i64, 1000), services(&defaults).provide(plan).run().success.modified_at_ms);
+    try t.expectEqual(@as(?i64, 1001), services(&node).provide(plan).run().success.modified_at_ms);
+    try t.expectEqual(@as(?i64, 1000), services(&bun).provide(plan).run().success.modified_at_ms);
+    try t.expectEqual(@as(?i64, 1001), services(&node).provide(plan).run().success.modified_at_ms);
+
+    const sub_ms: std.Io.Timestamp = .{ .nanoseconds = 1_000_600_000 };
+    try t.expectEqual(@as(?i64, 1000), platform.modifiedAtMsFor(sub_ms, .number, .bun));
+    try t.expectEqual(@as(?i64, 1001), platform.modifiedAtMsFor(sub_ms, .number, .node));
+
+    const time: std.Io.Timestamp = .{ .nanoseconds = 1_735_116_390_032_999_999 };
+    try t.expectEqual(@as(?i64, 1_735_116_390_032), platform.modifiedAtMs(time, .bigint));
+    try t.expectEqual(@as(?i64, 1_735_116_390_033), platform.modifiedAtMsFor(time, .number, .bun));
 }
