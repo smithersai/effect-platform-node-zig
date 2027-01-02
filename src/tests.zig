@@ -16,6 +16,11 @@ test "the facade and shared package use the very same service keys and exit type
     try t.expect(platform.StatMode == shared.StatMode);
     try t.expect(platform.NodePath == shared.NodePath);
     try t.expect(platform.node_url == shared.node_url);
+    try t.expect(platform.node_path == shared.node_path);
+    const relative = try platform.node_path.relativePosixAlloc(t.allocator, "/app", "src", "out");
+    defer t.allocator.free(relative);
+    try t.expectEqualStrings("../out", relative);
+    try t.expectError(error.RelativeWorkingDirectory, platform.node_path.relativePosixAlloc(t.allocator, ".", "/src", "/out"));
     try t.expect(platform.FileUrl == shared.FileUrl);
     try t.expect(platform.UrlFailure == shared.UrlFailure);
     try t.expect(platform.Read == shared.Read);

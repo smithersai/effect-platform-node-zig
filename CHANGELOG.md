@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Share the new POSIX path helpers and dialect types with the Node adapter.
+  Keep any separate imports of `platform_shared` and `node_path` aligned.
+
 ## 0.2.0
 
 - Expose the shared file service’s Bun date option and conversion helpers.

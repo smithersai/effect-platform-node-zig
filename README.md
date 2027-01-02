@@ -146,6 +146,21 @@ copy even if its files are identical. Shared Node services now use
 the same revision as
 [effect-schema-zig 198afb9](https://github.com/smithersai/effect-schema-zig/commit/198afb99cd20030b868c3f2c0bff90f1400a12d5).
 
+### Use the shared path helpers
+
+Once the upgrade checks pass, you can use `platform.node_path` directly.
+For example, with allocator `a`, the following call returns `../out`.
+
+```zig
+const relative = try platform.node_path.relativePosixAlloc(a, "/app", "src", "out");
+defer a.free(relative);
+```
+
+The working directory must be absolute. This helper uses POSIX syntax
+on every host. If another module imports `node_path` separately, copy
+the `.node_path` entry from the [shared adapter manifest](https://github.com/smithersai/effect-platform-node-shared-zig/blob/8a8b074619b46d2934859a6a2cbd7bdec0b7536d/build.zig.zon).
+Pass the same `target` and `optimize` values to both dependencies.
+
 ## Compare dates across runtimes
 
 The default is Node with bigint stats. To match Bun 1.4.5’s numeric
@@ -155,7 +170,7 @@ modification dates on Linux x86-64, set
 in this mode and 1,001 with numeric Node stats. File reads are unchanged.
 With the default bigint mode, both runtimes divide integer nanoseconds
 and discard any fractional milliseconds. See the [comparison with real
-Bun file dates](https://github.com/smithersai/effect-platform-node-shared-zig/blob/f6e8a9c724c32e70b6654a293ac832e4f779a580/README.md#check-bun-file-dates).
+Bun file dates](https://github.com/smithersai/effect-platform-node-shared-zig/blob/8a8b074619b46d2934859a6a2cbd7bdec0b7536d/README.md#check-bun-file-dates).
 
 The [shared implementation](https://github.com/smithersai/effect-platform-node-shared-zig#file-dates-in-bun)
 exports the same `StatRuntime` and `StatMode` types. Call
